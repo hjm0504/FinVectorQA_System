@@ -55,9 +55,33 @@ class Document(models.Model):
         return ''
 
 
+class ParentChunk(models.Model):
+    """
+    父块：较大的文本块，保持上下文完整性
+    """
+    document = models.ForeignKey(
+        Document,
+        on_delete=models.CASCADE,
+        related_name='parent_chunks',
+        verbose_name='所属文档',
+    )
+    chunk_index = models.PositiveIntegerField(verbose_name='父块序号')
+    content = models.TextField(verbose_name='父块内容')
+    section_title = models.CharField(verbose_name='章节标题', max_length=200, blank=True)
+    page_number = models.PositiveIntegerField(verbose_name='页码', null=True, blank=True)
+
+    class Meta:
+        db_table = 'parent_chunks'
+        ordering = ['document_id', 'chunk_index']
+        unique_together = [('document', 'chunk_index')]
+
+    def __str__(self):
+        return f'ParentChunk#{self.pk} (doc={self.document_id}, idx={self.chunk_index})'
+
+
 class Chunk(models.Model):
     """
-    文本切片 + 向量
+    子块：较小的文本块，用于精确检索
     """
     document = models.ForeignKey(
         Document,
@@ -65,9 +89,21 @@ class Chunk(models.Model):
         related_name='chunks',
         verbose_name='所属文档',
     )
-    chunk_index = models.PositiveIntegerField(verbose_name='切片序号')
-    content = models.TextField(verbose_name='切片内容')
-    embedding = VectorField(dimensions=768)
+    chunk_index = models.PositiveIntegerField(verbose_name='子块序号')
+    content = models.TextField(verbose_name='子块内容')
+    embedding = VectorField(dimensions=512)
+
+    parent_chunk = models.ForeignKey(
+        ParentChunk,
+        on_delete=models.CASCADE,
+        related_name='child_chunks',
+        verbose_name='所属父块',
+        null=True,
+        blank=True,
+    )
+
+    section_title = models.CharField(verbose_name='章节标题', max_length=200, blank=True)
+    page_number = models.PositiveIntegerField(verbose_name='页码', null=True, blank=True)
 
     class Meta:
         db_table = 'chunks'
